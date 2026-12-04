@@ -188,6 +188,66 @@ class TestGazetteerVolEndToEnd(unittest.TestCase):
         st400, _ = self._http("POST", "/api/v1/catalog/stage", {"batch_id": "bad", "rows": "not-a-list"})
         self.assertEqual(st400, 400)
 
+    def test_http_notice_roster_acl_quota_and_staleness(self) -> None:
+        # 列出种子登记。
+        st, regs = self._http("GET", "/api/v1/watch-registrations?vol_id=BKW-1801")
+        self.assertEqual(st, 200)
+        self.assertGreaterEqual(len(regs["registrations"]), 3)
+
+        # 名额=2：只通知 wu/qian；lin 过期、zhao 撤权、sun 角色缺特藏被剔除；shen 候补。
+        st, roster = self._http(
+            "POST",
+            "/api/v1/notice-roster",
+            {"vol_id": "BKW-1801", "quota": 2, "at": "2026-12-02T12:05:00Z"},
+        )
+        self.assertEqual(st, 200)
+        self.assertEqual(roster["notified_count"], 2)
+        self.assertLessEqual(len(roster["notified"]), 2)
+        notified = {c["subscriber_id"] for c in roster["notified"]}
+        self.assertEqual(notified, {"reader-wu", "reader-qian"})
+        excluded = {e["subscriber_id"]: e["reason_code"] for e in roster["excluded_subscribers"]}
+        self.assertEqual(excluded["reader-lin"], "BKW_GRANT_EXPIRED")
+        self.assertEqual(excluded["reader-zhao"], "BKW_OPERATOR_SUSPENDED")
+        self.assertEqual(excluded["reader-sun"], "BKW_ROLE_MISSING_SPECIAL_COLLECTION")
+        self.assertEqual([c["subscriber_id"] for c in roster["waitlisted"]], ["reader-shen"])
+
+        # 禁借册不发通知。
+        st, masked = self._http(
+            "POST",
+            "/api/v1/notice-roster",
+            {"vol_id": "BKW-1804", "quota": 3, "at": "2026-12-02T12:05:00Z"},
+        )
+        self.assertEqual(st, 200)
+        self.assertEqual(masked["outcome_code"], "BKW_VOLUME_MASKED")
+
+        # 旧回执在订阅权重变更后核验作废（restriction 世代漂移）。
+        st, qr = self._http(
+            "POST",
+            "/api/v1/alerts",
+            {"text": "民国松江府志 水利", "at": "2026-12-02T10:00:00Z", "zone": "江南民国"},
+        )
+        rid = qr["receipt"]["receipt_id"]
+        st_v, v = self._http("GET", f"/api/v1/receipts/{rid}")
+        self.assertEqual(st_v, 200)
+        self.assertTrue(v["valid"])
+        self._http(
+            "POST",
+            "/api/v1/watch-registrations",
+            {
+                "subscriber_id": "reader-wu",
+                "vol_id": "BKW-1801",
+                "registered_at": "2026-03-01T08:00:00Z",
+                "subscription_weight": 7.5,
+                "watch_priority": "volume",
+                "watch_terms": ["民国重修松江府续志影印本", "松江", "水利"],
+                "at": "2026-12-03T08:00:00Z",
+            },
+        )
+        st_v2, v2 = self._http("GET", f"/api/v1/receipts/{rid}")
+        self.assertEqual(st_v2, 409)
+        self.assertFalse(v2["valid"])
+        self.assertIn("restriction", v2["mismatched_slots"])
+
 
 if __name__ == "__main__":
     unittest.main()

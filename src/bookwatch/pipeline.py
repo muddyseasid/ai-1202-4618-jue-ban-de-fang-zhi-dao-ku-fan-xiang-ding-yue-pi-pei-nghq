@@ -14,6 +14,7 @@ from bookwatch.reverse_matcher.service import GazetteerVolRecallService
 from bookwatch.circulation_stats.service import GazetteerVolTelemetryService
 from bookwatch.alert_prioritizer.service import GazetteerVolRankerService
 from bookwatch.notify_receipt.service import GazetteerVolAuditService, GazetteerVolStaleReceiptError
+from bookwatch.notice_roster.service import GazetteerVolNoticeRosterService, GazetteerVolWatchRegistryService
 
 
 class ArrivalMatchPipeline:
@@ -30,6 +31,8 @@ class ArrivalMatchPipeline:
         self.bkw_telemetry = GazetteerVolTelemetryService(conn)
         self.bkw_ranker = GazetteerVolRankerService(conn)
         self.bkw_audit = GazetteerVolAuditService(conn)
+        self.bkw_watch_registry = GazetteerVolWatchRegistryService(conn)
+        self.bkw_roster = GazetteerVolNoticeRosterService(conn, self.bkw_watch_registry, self.bkw_restriction)
 
     def read_bkw_status(self) -> Dict[str, Any]:
         """汇总数据库模式、表记录数、四维世代与熔断状态。"""
@@ -186,6 +189,37 @@ class ArrivalMatchPipeline:
     def submit_bkw_feedback(self, receipt_id: str, note: str, at: str) -> Dict[str, Any]:
         with self.bkw_lock:
             return self.bkw_audit.submit_bkw_feedback(receipt_id, note, at)
+
+    def upsert_bkw_watch_registration(self, payload: Dict[str, Any], at: str) -> Dict[str, Any]:
+        with self.bkw_lock:
+            return self.bkw_watch_registry.upsert_bkw_registration(payload, at)
+
+    def list_bkw_watch_registrations(self, vol_id: str = "") -> List[Dict[str, Any]]:
+        with self.bkw_lock:
+            regs = self.bkw_watch_registry.list_bkw_registrations(vol_id or None)
+            return [r.serialize_bkw_registration() for r in regs]
+
+    def build_bkw_notice_roster(
+        self,
+        vol_id: str,
+        quota: int,
+        at: str,
+        match_scale: float = 1.0,
+        weight_scale: float = 1.0,
+    ) -> Dict[str, Any]:
+        """为同一册到馆文献排出到馆通知清单：授权过滤 → 权重/匹配度融合 → 名额截断。"""
+        with self.bkw_lock:
+            items = self.bkw_catalog.list_bkw_items()
+            visibility = self.bkw_restriction.evaluate_bkw_items(items, at, None)
+            roster = self.bkw_roster.build_bkw_roster(
+                bkw_vol_id=vol_id,
+                bkw_quota=quota,
+                bkw_at=at,
+                bkw_visible_ids=visibility.bkw_visible_ids,
+                bkw_match_scale=match_scale,
+                bkw_weight_scale=weight_scale,
+            )
+            return roster.serialize_bkw_roster()
 
 
 GazetteerVolPipelineConflictError = GazetteerVolCatalogConflictError

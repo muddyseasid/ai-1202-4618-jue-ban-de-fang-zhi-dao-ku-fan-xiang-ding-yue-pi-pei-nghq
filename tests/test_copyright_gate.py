@@ -90,7 +90,7 @@ class TestGazetteerVolRestriction(unittest.TestCase):
         vis = self.svc.evaluate_bkw_items(self.cat.list_bkw_items(), "2026-12-02T10:10:00Z", None)
         self.assertIn("BKW-1804", vis.bkw_visible_ids)
 
-    def test_grant_expiry_and_revocation(self) -> None:
+    def test_revoked_grant_masks_everything(self) -> None:
         self.svc.upsert_bkw_grant(
             {
                 "user_id": "auditor-temp",
@@ -107,6 +107,60 @@ class TestGazetteerVolRestriction(unittest.TestCase):
         vis = self.svc.evaluate_bkw_items(self.cat.list_bkw_items(), "2026-12-02T10:05:00Z", "auditor-temp")
         self.assertTrue(vis.bkw_all_masked)
         self.assertEqual(len(vis.bkw_visible_ids), 0)
+
+    def test_expired_grant_masks_everything(self) -> None:
+        """授权过期（左闭右开窗终点之后）的读者在主可见性路径上被全部拦截。"""
+        self.svc.upsert_bkw_grant(
+            {
+                "user_id": "reader-expired",
+                "tenant": "default",
+                "role": "special_collection_reader",
+                "win_start": "2026-01-01T00:00:00Z",
+                "win_end": "2026-12-01T00:00:00Z",
+                "revoked": False,
+            },
+            "2026-11-30T10:00:00Z",
+        )
+        vis = self.svc.evaluate_bkw_items(self.cat.list_bkw_items(), "2026-12-01T00:00:00Z", "reader-expired")
+        self.assertTrue(vis.bkw_all_masked)
+        self.assertEqual(vis.bkw_mask_reason, "BKW_GRANT_EXPIRED")
+
+    def test_role_without_special_collection_masked(self) -> None:
+        """角色权限不含特藏的读者即使授权有效也不可见特藏文献。"""
+        self.svc.upsert_bkw_grant(
+            {
+                "user_id": "reader-general",
+                "tenant": "default",
+                "role": "general_reader",
+                "win_start": "2026-01-01T00:00:00Z",
+                "win_end": "2027-12-01T00:00:00Z",
+                "revoked": False,
+            },
+            "2026-12-02T10:00:00Z",
+        )
+        vis = self.svc.evaluate_bkw_items(self.cat.list_bkw_items(), "2026-12-02T10:05:00Z", "reader-general")
+        self.assertTrue(vis.bkw_all_masked)
+        self.assertEqual(vis.bkw_mask_reason, "BKW_ROLE_MISSING_SPECIAL_COLLECTION")
+
+    def test_valid_special_collection_grant_keeps_visibility(self) -> None:
+        self.svc.upsert_bkw_grant(
+            {
+                "user_id": "reader-ok",
+                "tenant": "default",
+                "role": "curator",
+                "win_start": "2026-01-01T00:00:00Z",
+                "win_end": "2027-12-01T00:00:00Z",
+                "revoked": False,
+            },
+            "2026-12-02T10:00:00Z",
+        )
+        vis = self.svc.evaluate_bkw_items(self.cat.list_bkw_items(), "2026-12-02T10:05:00Z", "reader-ok")
+        self.assertGreaterEqual(len(vis.bkw_visible_ids), 1)
+
+    def test_anonymous_request_unaffected_by_reader_acl(self) -> None:
+        """未携带读者身份的采编检索不套用读者授权约束。"""
+        vis = self.svc.evaluate_bkw_items(self.cat.list_bkw_items(), "2026-12-02T10:05:00Z", None)
+        self.assertGreaterEqual(len(vis.bkw_visible_ids), 1)
 
     def test_invalid_restriction_window_rejected(self) -> None:
         with self.assertRaises(ValueError):

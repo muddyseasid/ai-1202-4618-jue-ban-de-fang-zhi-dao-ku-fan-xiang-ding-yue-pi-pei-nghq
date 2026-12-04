@@ -58,6 +58,7 @@ def load_bkw_baseline_seed(
                 "bkw_telemetry_feed",
                 "bkw_issued_receipts",
                 "bkw_runtime_state",
+                "bkw_watch_registry",
             ):
                 conn.execute(f"DELETE FROM {tbl}")
             for slot in ("lexicon", "catalog", "restriction", "telemetry"):
@@ -176,6 +177,27 @@ def load_bkw_baseline_seed(
             ("bkw_telemetry_schema", "v2", init_at),
         )
 
+        for reg in payload.get("watch_registrations", []):
+            sub_id = str(reg.get("subscriber_id", reg.get("user_id", ""))).strip()
+            vol_id = str(reg.get("vol_id", reg.get("item_id", ""))).strip()
+            if not sub_id or not vol_id:
+                continue
+            terms = list(reg.get("watch_terms", reg.get("terms", [])))
+            conn.execute(
+                "INSERT OR REPLACE INTO bkw_watch_registry "
+                "(bkw_sub_id, vol_id, bkw_registered_at, bkw_sub_weight, bkw_priority, bkw_terms_json, bkw_updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    sub_id,
+                    vol_id,
+                    str(reg.get("registered_at", init_at)),
+                    float(reg.get("subscription_weight", reg.get("weight", 1.0))),
+                    str(reg.get("watch_priority", reg.get("priority", "general"))),
+                    json.dumps([str(t) for t in terms], ensure_ascii=False),
+                    init_at,
+                ),
+            )
+
     return {
         "seeded": True,
         "lexicon_count": len(payload.get("lexicon", [])),
@@ -183,4 +205,5 @@ def load_bkw_baseline_seed(
         "restriction_count": len(payload.get("restrictions", [])),
         "telemetry_count": len(payload.get("telemetry", [])),
         "grant_count": len(payload.get("grants", [])),
+        "watch_registration_count": len(payload.get("watch_registrations", [])),
     }

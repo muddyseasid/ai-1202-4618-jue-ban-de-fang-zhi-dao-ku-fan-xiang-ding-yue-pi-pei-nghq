@@ -16,6 +16,7 @@
 | M5 | 品相评级双时点记录 | 读取双时点合规的文献品相与修复评分并提供编目兜底。 | `src/bookwatch/circulation_stats/contracts.py`, `src/bookwatch/circulation_stats/condition_feed.py`, `src/bookwatch/circulation_stats/service.py` | `tests/test_circulation_stats.py` |
 | M6 | 到馆通知优先级编排 | 按登记先后、品相等级与匹配度生成幂等通知队列。 | `src/bookwatch/alert_prioritizer/contracts.py`, `src/bookwatch/alert_prioritizer/notify_rank.py`, `src/bookwatch/alert_prioritizer/service.py` | `tests/test_alert_prioritizer.py` |
 | M7 | 通知回执与幂等去重 | 持久化到馆通知回执防止重复触发，编目撤回后作废旧通知。 | `src/bookwatch/notify_receipt/contracts.py`, `src/bookwatch/notify_receipt/alert_ledger.py`, `src/bookwatch/notify_receipt/service.py` | `tests/test_notify_receipt.py` |
+| M8 | 到馆通知名册编排 | 按读者授权、订阅权重与卷次匹配度为单册到馆文献排出不超过名额的通知清单。 | `src/bookwatch/notice_roster/contracts.py`, `src/bookwatch/notice_roster/roster_logic.py`, `src/bookwatch/notice_roster/service.py` | `tests/test_notice_roster.py` |
 
 ## 深度陷阱登记表
 
@@ -32,3 +33,6 @@
 | TRAP-50 | 监测实验分组流量配比偏斜（SRM）及异常失败率，超阈值立即触发护栏告警与熔断 | `src/bookwatch/circulation_stats/condition_feed.py` | `tests/test_circulation_stats.py::TestGazetteerVolTelemetry::test_srm_guardrail_breach_detection` |
 | TRAP-53 | 上游词典、目录、禁售或遥测任一变更均推进对应世代位并向回执与审计模块实时传播 | `src/bookwatch/notify_receipt/service.py` | `tests/test_notify_receipt.py::TestGazetteerVolAudit::test_edition_vector_propagation` |
 | TRAP-54 | 脏查询、空白字符或过期凭据进入请求链时优雅退化并返回清晰可观测状态，不崩溃 | `src/bookwatch/request_parser/service.py` | `tests/test_request_parser.py::TestGazetteerVolLexicon::test_dirty_query_graceful_degradation` |
+| TRAP-61 | 到馆通知名册先做授权过滤：授权过期（左闭右开窗）、被撤权或角色不含特藏的读者一律剔除，再融合订阅权重与卷次匹配度排序，末位按登记先后兜底，通知人数严格不超过名额 | `src/bookwatch/notice_roster/roster_logic.py` | `tests/test_notice_roster.py::TestGazetteerVolRosterLogic` |
+| TRAP-62 | 订阅登记/权重调整与授权变更都推进 restriction 世代，旧回执核验时因世代漂移立即作废（409），避免凭过期权限或旧权重复用通知 | `src/bookwatch/notice_roster/service.py`, `src/bookwatch/copyright_gate/embargo_rules.py` | `tests/test_notice_roster.py::TestGazetteerVolNoticeRosterService::test_weight_change_increments_generation_and_stales_receipt`, `tests/test_end_to_end.py::TestGazetteerVolEndToEnd::test_http_notice_roster_acl_quota_and_staleness` |
+| TRAP-63 | 专等该卷次（watch_priority=volume）的读者在融合分相同时优先于泛订阅者，避免错过只能等下一册；同分再按登记时间早者优先 | `src/bookwatch/notice_roster/roster_logic.py` | `tests/test_notice_roster.py::TestGazetteerVolRosterLogic::test_rank_weight_and_match_fusion_with_registration_tiebreak` |

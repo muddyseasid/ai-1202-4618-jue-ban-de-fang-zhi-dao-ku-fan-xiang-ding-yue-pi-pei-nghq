@@ -7,6 +7,11 @@ from bookwatch.copyright_gate.contracts import (
     GazetteerVolRestrictionRule,
 )
 
+# 具备特藏阅览权限的角色白名单；角色不含特藏者即使授权有效也一律拦截。
+BKW_SPECIAL_COLLECTION_ROLES: frozenset[str] = frozenset(
+    {"special_collection_reader", "special_collector", "curator", "librarian"}
+)
+
 
 def bkw_in_half_open(bkw_at: str, bkw_start: str, bkw_end: str) -> bool:
     return bkw_start <= bkw_at < bkw_end
@@ -17,8 +22,16 @@ def bkw_verify_user_acl(
     bkw_grant: Optional[GazetteerVolAccessGrant],
     bkw_at: str,
 ) -> Optional[str]:
-    if bkw_grant is not None and bkw_grant.bkw_revoked:
+    """核验读者授权：无授权、撤权、授权过期（左闭右开窗）或角色缺特藏均返回拦截原因。"""
+    if bkw_grant is None:
+        # 未携带授权身份时沿用既有公开可见语义（匿名采编检索不受读者授权约束）。
+        return None
+    if bkw_grant.bkw_revoked:
         return "BKW_OPERATOR_SUSPENDED"
+    if not bkw_in_half_open(bkw_at, bkw_grant.bkw_win_start, bkw_grant.bkw_win_end):
+        return "BKW_GRANT_EXPIRED"
+    if bkw_grant.bkw_role not in BKW_SPECIAL_COLLECTION_ROLES:
+        return "BKW_ROLE_MISSING_SPECIAL_COLLECTION"
     return None
 
 

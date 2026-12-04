@@ -22,6 +22,7 @@
 | `bkw_telemetry_feed` | 双时点（采样/到达）遥测与实验观测流水 | 索引 `(vol_id, bkw_sampled_at)` |
 | `bkw_issued_receipts` | 已签发回执与四维世代摘要台账 | `PRIMARY KEY (bkw_receipt_id)` |
 | `bkw_runtime_state` | 授权凭据、Schema 版本与熔断开关状态 | `PRIMARY KEY (bkw_state_key)` |
+| `bkw_watch_registry` | 读者缺书登记（卷次、登记时间、订阅权重、专等卷次标记） | `PRIMARY KEY (bkw_sub_id, vol_id)` |
 
 ## 3. HTTP API 端点与状态码
 
@@ -34,6 +35,9 @@
 - `POST /api/v1/catalog/publish` → `200 OK` / `409 Conflict`：校验 `expected_generation` 乐观锁后签发新世代。
 - `POST /api/v1/catalog/restore` → `200 OK` / `409 Conflict`：按历史快照恢复主目录并继续递增目录世代号，保留独立禁售约束。
 - `POST /api/v1/restrictions` / `POST /api/v1/grants` / `POST /api/v1/telemetry` → `200 OK`：分别推进 `restriction` / `telemetry` 世代。
+- `GET /api/v1/watch-registrations` → `200 OK`：列出读者缺书登记（可选 `vol_id` 过滤）。
+- `POST /api/v1/watch-registrations` → `200 OK` / `400 Bad Request`：登记或更新读者卷次订阅与权重，推进 `restriction` 世代。
+- `POST /api/v1/notice-roster` → `200 OK` / `400 Bad Request`：为同一册到馆文献排出到馆通知清单，先剔除授权过期/撤权/角色缺特藏者，再按订阅权重与匹配度融合排序，通知人数不超过 `quota`，落选者进入 `waitlisted`。
 - `GET /api/v1/receipts/<receipt_id>` → `200 OK`（有效） / `409 Conflict`（世代已漂移） / `404 Not Found`。
 - `POST /api/v1/receipts/<receipt_id>/feedback` → `200 OK` / `409 Conflict`（陈旧回执拦截）。
 
@@ -44,3 +48,5 @@
 - `python3 -m bookwatch match-arrivals --query "..." [--at ...] [--zone ...]`：执行单次查询并输出结构化 JSON。
 - `python3 -m bookwatch demo-dirty`：一键演示脏查询退化、零结果轨迹与坏行隔离。
 - `python3 -m bookwatch stage / publish / restore / verify-receipt / feedback`：直接从终端验证目录发布、回滚与回执防漂移。
+- `python3 -m bookwatch register-watch --subscriber-id ... --vol-id ... --weight ... --priority volume|general`：登记读者卷次缺书订阅与权重。
+- `python3 -m bookwatch notice-roster --vol-id ... --quota N`：为同一册到馆文献排出不超过 N 人的到馆通知清单（含剔除原因与候补）。

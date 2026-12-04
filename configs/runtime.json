@@ -63,6 +63,12 @@
       "package": "notify_receipt",
       "title": "通知回执与幂等去重",
       "entry": "receipt/feedback"
+    },
+    {
+      "id": "M8",
+      "package": "notice_roster",
+      "title": "到馆通知名册编排",
+      "entry": "notice-roster"
     }
   ]
 }

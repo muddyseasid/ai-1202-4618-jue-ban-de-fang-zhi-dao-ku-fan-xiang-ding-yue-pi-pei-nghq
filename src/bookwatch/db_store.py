@@ -115,8 +115,21 @@ def _build_bkw_schema_statements() -> Tuple[str, ...]:
             bkw_updated_at TEXT NOT NULL
         )
         """,
+        """
+        CREATE TABLE IF NOT EXISTS bkw_watch_registry (
+            bkw_sub_id TEXT NOT NULL,
+            vol_id TEXT NOT NULL,
+            bkw_registered_at TEXT NOT NULL,
+            bkw_sub_weight REAL NOT NULL,
+            bkw_priority TEXT NOT NULL,
+            bkw_terms_json TEXT NOT NULL,
+            bkw_updated_at TEXT NOT NULL,
+            PRIMARY KEY (bkw_sub_id, vol_id)
+        )
+        """,
         "CREATE INDEX IF NOT EXISTS idx_bkw_tel_item ON bkw_telemetry_feed (vol_id, bkw_sampled_at)",
         "CREATE INDEX IF NOT EXISTS idx_bkw_rest_item ON bkw_restriction_rules (vol_id, bkw_is_blocked)",
+        "CREATE INDEX IF NOT EXISTS idx_bkw_watch_vol ON bkw_watch_registry (vol_id, bkw_registered_at)",
     )
 
 
@@ -161,6 +174,7 @@ class ArchiveWatchLedger:
             "restrictions": "bkw_restriction_rules",
             "telemetry_points": "bkw_telemetry_feed",
             "receipts": "bkw_issued_receipts",
+            "watch_registrations": "bkw_watch_registry",
         }
         counts: Dict[str, int] = {}
         for label, tbl_name in table_map.items():

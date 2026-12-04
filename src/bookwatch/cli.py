@@ -93,6 +93,22 @@ def build_bkw_parser() -> argparse.ArgumentParser:
     p_fb.add_argument("--note", default="cli_confirmed", help="反馈备注")
     p_fb.add_argument("--at", default="2026-12-02T11:15:00Z", help="反馈时间戳")
 
+    p_watch = sub.add_parser("register-watch", help="登记或更新读者针对具体卷次的缺书订阅与权重")
+    p_watch.add_argument("--subscriber-id", required=True, help="读者标识")
+    p_watch.add_argument("--vol-id", required=True, help="到馆文献卷次标识")
+    p_watch.add_argument("--registered-at", default=None, help="原始登记时间戳（缺省取操作时间）")
+    p_watch.add_argument("--weight", type=float, default=1.0, help="订阅权重")
+    p_watch.add_argument("--priority", choices=["volume", "general"], default="general", help="专等该卷次(volume)或泛订阅(general)")
+    p_watch.add_argument("--terms", action="append", default=[], help="订阅匹配词条（可多次传入）")
+    p_watch.add_argument("--at", default="2026-12-02T12:00:00Z", help="操作时间戳")
+
+    p_roster = sub.add_parser("notice-roster", help="为同一册到馆文献排出到馆通知清单（不超过名额）")
+    p_roster.add_argument("--vol-id", required=True, help="到馆文献卷次标识")
+    p_roster.add_argument("--quota", type=int, required=True, help="本册通知名额")
+    p_roster.add_argument("--at", default="2026-12-02T12:05:00Z", help="评估时间戳")
+    p_roster.add_argument("--match-scale", type=float, default=1.0, help="匹配度融合系数")
+    p_roster.add_argument("--weight-scale", type=float, default=1.0, help="订阅权重融合系数")
+
     return parser
 
 
@@ -214,6 +230,31 @@ def run_bkw_cli(argv: Optional[Sequence[str]] = None) -> int:
 
         if ns.command == "feedback":
             _print_bkw_json(pipe.submit_bkw_feedback(ns.receipt_id, ns.note, ns.at))
+            return 0
+
+        if ns.command == "register-watch":
+            payload = {
+                "subscriber_id": ns.subscriber_id,
+                "vol_id": ns.vol_id,
+                "subscription_weight": ns.weight,
+                "watch_priority": ns.priority,
+                "watch_terms": ns.terms,
+            }
+            if ns.registered_at:
+                payload["registered_at"] = ns.registered_at
+            _print_bkw_json(pipe.upsert_bkw_watch_registration(payload, ns.at))
+            return 0
+
+        if ns.command == "notice-roster":
+            _print_bkw_json(
+                pipe.build_bkw_notice_roster(
+                    vol_id=ns.vol_id,
+                    quota=ns.quota,
+                    at=ns.at,
+                    match_scale=ns.match_scale,
+                    weight_scale=ns.weight_scale,
+                )
+            )
             return 0
 
         return 2

@@ -28,6 +28,9 @@ BKW_ROUTES: Tuple[Dict[str, str], ...] = (
     {"method": "POST", "path": "/api/v1/catalog/restore", "summary": "按乐观锁回滚至历史目录世代"},
     {"method": "POST", "path": "/api/v1/restrictions", "summary": "设置或解除禁售/停权约束"},
     {"method": "POST", "path": "/api/v1/grants", "summary": "更新或撤销会话/文档访问授权"},
+    {"method": "GET", "path": "/api/v1/watch-registrations", "summary": "列出读者缺书登记（可按 vol_id 过滤）"},
+    {"method": "POST", "path": "/api/v1/watch-registrations", "summary": "登记或更新读者针对具体卷次的缺书订阅与权重"},
+    {"method": "POST", "path": "/api/v1/notice-roster", "summary": "为同一册到馆文献按授权、订阅权重与匹配度排出到馆通知清单"},
     {"method": "POST", "path": "/api/v1/telemetry", "summary": "写入双时点遥测或实验指标读数"},
     {"method": "POST", "path": "/api/v1/breaker/trip", "summary": "手工触发保护熔断"},
     {"method": "POST", "path": "/api/v1/breaker/reset", "summary": "重置保护熔断开关"},
@@ -128,6 +131,14 @@ class GazetteerVolRequestHandler(BaseHTTPRequestHandler):
             self._send_bkw_json(
                 HTTPStatus.OK,
                 {"gazetteers": self._pipe.list_bkw_catalog_items()},
+            )
+            return
+
+        if route == "/api/v1/watch-registrations":
+            vol_id = qs.get("vol_id", [""])[0].strip()
+            self._send_bkw_json(
+                HTTPStatus.OK,
+                {"registrations": self._pipe.list_bkw_watch_registrations(vol_id)},
             )
             return
 
@@ -238,6 +249,22 @@ class GazetteerVolRequestHandler(BaseHTTPRequestHandler):
 
             if route == "/api/v1/grants":
                 res = self._pipe.upsert_bkw_grant(body, at=at)
+                self._send_bkw_json(HTTPStatus.OK, res)
+                return
+
+            if route == "/api/v1/watch-registrations":
+                res = self._pipe.upsert_bkw_watch_registration(body, at=at)
+                self._send_bkw_json(HTTPStatus.OK, res)
+                return
+
+            if route == "/api/v1/notice-roster":
+                res = self._pipe.build_bkw_notice_roster(
+                    vol_id=str(body.get("vol_id", body.get("item_id", ""))).strip(),
+                    quota=max(0, int(body.get("quota", 1))),
+                    at=at,
+                    match_scale=float(body.get("match_scale", 1.0)),
+                    weight_scale=float(body.get("weight_scale", 1.0)),
+                )
                 self._send_bkw_json(HTTPStatus.OK, res)
                 return
 

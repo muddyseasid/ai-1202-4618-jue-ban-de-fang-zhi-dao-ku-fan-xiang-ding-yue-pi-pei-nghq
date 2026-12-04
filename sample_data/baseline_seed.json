@@ -148,6 +148,122 @@
       "suspended": true
     }
   ],
+  "grants": [
+    {
+      "user_id": "reader-wu",
+      "tenant": "songjiang-lib",
+      "role": "special_collection_reader",
+      "win_start": "2026-01-01T00:00:00Z",
+      "win_end": "2027-06-01T00:00:00Z",
+      "revoked": false
+    },
+    {
+      "user_id": "reader-shen",
+      "tenant": "songjiang-lib",
+      "role": "special_collector",
+      "win_start": "2026-01-01T00:00:00Z",
+      "win_end": "2027-06-01T00:00:00Z",
+      "revoked": false
+    },
+    {
+      "user_id": "reader-qian",
+      "tenant": "songjiang-lib",
+      "role": "special_collection_reader",
+      "win_start": "2026-01-01T00:00:00Z",
+      "win_end": "2027-06-01T00:00:00Z",
+      "revoked": false
+    },
+    {
+      "user_id": "reader-cheng",
+      "tenant": "songjiang-lib",
+      "role": "special_collection_reader",
+      "win_start": "2026-01-01T00:00:00Z",
+      "win_end": "2027-06-01T00:00:00Z",
+      "revoked": false
+    },
+    {
+      "user_id": "reader-lin",
+      "tenant": "songjiang-lib",
+      "role": "special_collection_reader",
+      "win_start": "2026-01-01T00:00:00Z",
+      "win_end": "2026-06-01T00:00:00Z",
+      "revoked": false
+    },
+    {
+      "user_id": "reader-zhao",
+      "tenant": "songjiang-lib",
+      "role": "special_collection_reader",
+      "win_start": "2026-01-01T00:00:00Z",
+      "win_end": "2027-06-01T00:00:00Z",
+      "revoked": true
+    },
+    {
+      "user_id": "reader-sun",
+      "tenant": "songjiang-lib",
+      "role": "general_reader",
+      "win_start": "2026-01-01T00:00:00Z",
+      "win_end": "2027-06-01T00:00:00Z",
+      "revoked": false
+    }
+  ],
+  "watch_registrations": [
+    {
+      "subscriber_id": "reader-wu",
+      "vol_id": "BKW-1801",
+      "registered_at": "2026-03-01T08:00:00Z",
+      "subscription_weight": 3.0,
+      "watch_priority": "volume",
+      "watch_terms": ["民国重修松江府续志影印本", "松江", "水利"]
+    },
+    {
+      "subscriber_id": "reader-shen",
+      "vol_id": "BKW-1801",
+      "registered_at": "2026-02-15T09:30:00Z",
+      "subscription_weight": 1.5,
+      "watch_priority": "general",
+      "watch_terms": ["松江", "水利"]
+    },
+    {
+      "subscriber_id": "reader-qian",
+      "vol_id": "BKW-1801",
+      "registered_at": "2026-01-20T10:00:00Z",
+      "subscription_weight": 2.0,
+      "watch_priority": "volume",
+      "watch_terms": ["民国重修松江府续志影印本", "松江"]
+    },
+    {
+      "subscriber_id": "reader-lin",
+      "vol_id": "BKW-1801",
+      "registered_at": "2026-01-10T07:00:00Z",
+      "subscription_weight": 2.5,
+      "watch_priority": "volume",
+      "watch_terms": ["民国重修松江府续志影印本", "松江", "水利"]
+    },
+    {
+      "subscriber_id": "reader-zhao",
+      "vol_id": "BKW-1801",
+      "registered_at": "2026-01-05T07:00:00Z",
+      "subscription_weight": 4.0,
+      "watch_priority": "volume",
+      "watch_terms": ["民国重修松江府续志影印本", "松江", "水利"]
+    },
+    {
+      "subscriber_id": "reader-sun",
+      "vol_id": "BKW-1801",
+      "registered_at": "2026-01-02T07:00:00Z",
+      "subscription_weight": 3.5,
+      "watch_priority": "volume",
+      "watch_terms": ["民国重修松江府续志影印本", "松江", "水利"]
+    },
+    {
+      "subscriber_id": "reader-cheng",
+      "vol_id": "BKW-1803",
+      "registered_at": "2026-04-01T08:00:00Z",
+      "subscription_weight": 2.0,
+      "watch_priority": "volume",
+      "watch_terms": ["光绪刻本徽州水利考补编", "徽州", "水利"]
+    }
+  ],
   "telemetry": [
     {
       "item_id": "BKW-1801",

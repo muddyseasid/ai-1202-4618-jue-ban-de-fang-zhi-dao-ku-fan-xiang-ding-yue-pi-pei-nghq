@@ -7,6 +7,10 @@ PYTHONPATH=src python3 -m bookwatch init-db --force
 PYTHONPATH=src python3 -m bookwatch status
 PYTHONPATH=src python3 -m bookwatch match-arrivals --query "民国松江府志 水利" --at "2026-12-02T10:00:00Z"
 PYTHONPATH=src python3 -m bookwatch demo-dirty
+# 为同一册绝版松江府志排出到馆通知清单（名额 2），自动剔除授权过期/撤权/角色缺特藏者
+PYTHONPATH=src python3 -m bookwatch notice-roster --vol-id BKW-1801 --quota 2 --at "2026-12-02T12:05:00Z"
+# 登记读者卷次订阅（专等该卷次用 --priority volume）
+PYTHONPATH=src python3 -m bookwatch register-watch --subscriber-id reader-wu --vol-id BKW-1801 --weight 3.0 --priority volume --terms 松江
 ```
 
 ## 2. 本地测试验证
